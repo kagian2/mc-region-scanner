@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based
+on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-12-12
+
+### Added
+- Restructured the original single-file script into the `region_scanner`
+  package: `region` (region reader + offset math), `chunk` (decode), `search`
+  (item matching), `models` (`Match`), `scanner` (multiprocessing driver),
+  `reporting` (table/CSV/JSON), `config` (JSON config), `cli`, and `gui`.
+- Configurable region directory and target item list via CLI arguments and an
+  optional JSON config file (CLI overrides config).
+- `python -m region_scanner` entry point and a `region-scanner` console script.
+- Progress reporting with `tqdm` when available, falling back to a plain
+  stderr counter.
+- Structured output: aligned text table, CSV, and JSON, to stdout or a file.
+- tkinter/ttk GUI: folder picker, item entry with presets, worker count, loose
+  toggle, background scan with a live progress bar, a sortable results table,
+  copyable `/tp` commands, and CSV export.
+- `tests/` suite (pytest) covering offset math, decode, item matching,
+  reporting, the CLI, and an end-to-end scan over a synthesized in-memory
+  region file.
+- Packaging: `pyproject.toml`, `requirements.txt`, MIT `LICENSE`, `.gitignore`
+  (ignores world data and `*.mca`), and a GitHub Actions CI workflow (ruff +
+  pytest on Windows, Python 3.10 and 3.12).
+- Documentation: README, an NBT/region primer, and a contributing guide.
+
+### Changed
+- NBT is now parsed directly from an in-memory `io.BytesIO` buffer via
+  `nbtlib.File.parse`, removing the per-chunk temporary-file round-trip from
+  the original script. This is faster and avoids leaking temp files on crash.
+- Container and item exclusions (previously the hard-coded `vault` and
+  `ominous_trial_key` filters) are now configurable options, off by default.
+
+### Removed
+- The original `scan-for-items-based-on-regions.py` script with its hard-coded
+  world path and item list. Its behaviour is fully preserved and generalised in
+  the package.
