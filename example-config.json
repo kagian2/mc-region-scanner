@@ -1,0 +1,15 @@
+{
+    "region_dir": "C:/backups/my-world/region",
+    "items": [
+        "trial_key",
+        "enchanted_golden_apple",
+        "totem_of_undying",
+        "mace",
+        "netherite_ingot"
+    ],
+    "workers": 8,
+    "exclude_containers": ["vault"],
+    "exclude_items": ["ominous_trial_key"],
+    "loose": false,
+    "output": "table"
+}

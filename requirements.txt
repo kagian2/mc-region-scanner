@@ -1,0 +1,5 @@
+# Runtime dependency
+nbtlib>=2.0,<3
+
+# Optional: nicer progress bar on the CLI (a plain stderr counter is used if absent)
+tqdm>=4.0

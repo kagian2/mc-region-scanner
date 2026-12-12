@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mc-region-scanner"
+version = "1.0.0"
+description = "Scan Minecraft Anvil region files for target items inside containers."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "kagian2" }]
+keywords = ["minecraft", "anvil", "region", "nbt", "scanner"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.12",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Games/Entertainment",
+]
+dependencies = ["nbtlib>=2.0,<3"]
+
+[project.optional-dependencies]
+progress = ["tqdm>=4.0"]
+dev = ["pytest>=7", "ruff>=0.5", "tqdm>=4.0"]
+
+[project.scripts]
+region-scanner = "region_scanner.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/kagian2/mc-region-scanner"
+Source = "https://github.com/kagian2/mc-region-scanner"
+
+[tool.setuptools.packages.find]
+include = ["region_scanner*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["scan-for-items-based-on-regions.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4"]
+ignore = ["B904"]
