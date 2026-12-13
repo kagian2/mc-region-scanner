@@ -4,6 +4,35 @@ All notable changes to this project are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-13
+
+### Added
+- A **persisted user config** auto-created with defaults in the user config
+  directory (`%APPDATA%\mc-region-scanner\config.json` on Windows,
+  `~/.config/mc-region-scanner/config.json` elsewhere; overridable with the
+  `MC_REGION_SCANNER_CONFIG` environment variable). Settings resolve in layers:
+  CLI flags > explicit `--config` > persisted config > built-in defaults.
+- Every option is now configurable from both the CLI and the config file:
+  region/world path, target items, worker count, strict/loose matching,
+  excluded containers, excluded items, output format, output file, progress
+  toggle, and the `/tp` selector.
+- Named item **presets** that can be saved, listed and reused from the CLI
+  (`--save-preset`, `--list-presets`, `--preset`) and the GUI.
+- New CLI flags: `--preset`, `--tp-selector`, `--progress`, `--save-preset`,
+  `--list-presets`, `--save-config`, and `--show-config-path`.
+- GUI **Settings tab** that edits every persisted option and includes an item
+  preset manager, reading and writing the same config the CLI uses. The window
+  now remembers its size and the last-used folder, with cleaner ttk styling and
+  one-click "Quick add" item buttons.
+- `install.bat` one-click Windows installer: creates a `.venv`, installs the
+  project with its dev dependencies, and prints next steps.
+- `tests/test_config.py` covering config defaults, persistence, loading and
+  presets; expanded CLI tests for presets, `--save-config` and `--tp-selector`.
+
+### Changed
+- `/tp` output everywhere (table, CSV, JSON, GUI) honours the configured
+  `tp_selector` instead of a hard-coded `@s`.
+
 ## [1.0.0] - 2026-12-12
 
 ### Added

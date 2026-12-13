@@ -24,10 +24,11 @@ quickly.
 - Multiprocessing across CPU cores for speed.
 - In-memory NBT parsing (no temp files).
 - Output as an aligned **table**, **CSV**, or **JSON**, to screen or file.
-- Optional JSON **config file** so you don't retype long item lists.
+- Fully configurable via a **persisted JSON config** (auto-created with
+  defaults) plus CLI flags, with named item **presets** you can save and reuse.
 - Progress bar (`tqdm` if installed, otherwise a simple counter).
-- A **tkinter GUI** with a sortable results table, copyable `/tp` commands, and
-  CSV export.
+- A **tkinter GUI** with a Scan tab (sortable results, copyable `/tp` commands,
+  CSV export) and a **Settings** tab that edits every option and manages presets.
 
 ## Requirements
 
@@ -39,12 +40,24 @@ quickly.
 
 ## Installation
 
+### Windows: one double-click
+
+Double-click **`install.bat`** in the project root. It finds Python, creates a
+local `.venv` virtual environment, installs the scanner plus its dev tools, and
+prints the next steps (how to launch the GUI or scan from the command line). No
+terminal knowledge required.
+
+### Manual / other platforms
+
 ```bash
 # From the project root
 python -m pip install -r requirements.txt
 
 # Or install the package itself (adds the `region-scanner` command)
 python -m pip install .
+
+# Developers:
+python -m pip install -e ".[dev]"
 ```
 
 ## CLI usage
@@ -93,6 +106,21 @@ python -m region_scanner "C:/backups/world/region" -i trial_key ^
     --exclude-container vault --exclude-item ominous_trial_key
 ```
 
+Save your current options as the persisted defaults, and save/reuse named item
+**presets**:
+
+```bash
+# Remember a frequently-used item list as a preset
+python -m region_scanner --items mace netherite_ingot elytra --save-preset endgame
+
+# Reuse it later
+python -m region_scanner "C:/backups/world/region" --preset endgame
+
+# List presets / persist the resolved options as your defaults
+python -m region_scanner --list-presets
+python -m region_scanner "C:/backups/world/region" -i mace -w 8 --save-config
+```
+
 ### Options
 
 | Option | Description |
@@ -100,16 +128,41 @@ python -m region_scanner "C:/backups/world/region" -i trial_key ^
 | `REGION_DIR` | World `region/` directory (positional; or set in config). |
 | `-i, --items ITEM ...` | Target item names (namespace optional). |
 | `--items-file PATH` | Read items from a file, one per line. |
+| `--preset NAME` | Use a saved item preset as the target list. |
 | `-w, --workers N` | Worker processes (default: all cores; `1` = single process). |
-| `-c, --config PATH` | JSON config file. |
+| `-c, --config PATH` | Explicit JSON config file (overrides the persisted config). |
 | `--exclude-container SUBSTR` | Skip containers whose id contains this (repeatable). |
 | `--exclude-item ITEM` | Drop this item from matches (repeatable). |
 | `--loose` | Substring match over raw NBT (more hits, more false positives). |
+| `--tp-selector SEL` | Target selector for `/tp` commands (default `@s`). |
 | `-o, --output {table,csv,json}` | Output format (default: `table`). |
 | `-f, --output-file PATH` | Write output to a file instead of stdout. |
-| `--no-progress` | Disable the progress indicator. |
+| `--progress` / `--no-progress` | Force the progress indicator on/off. |
+| `--save-preset NAME` | Save the resolved item list as a named preset. |
+| `--list-presets` | Print saved presets and exit. |
+| `--save-config` | Write the resolved options to the persisted user config. |
+| `--show-config-path` | Print the persisted config file path and exit. |
 | `--gui` | Launch the graphical interface. |
 | `--version` | Print the version. |
+
+### Configuration & persistence
+
+Settings resolve in layers, each overriding the one before:
+
+1. **Built-in defaults.**
+2. **Persisted user config** — a JSON file auto-created at
+   `%APPDATA%\mc-region-scanner\config.json` (Windows) or
+   `~/.config/mc-region-scanner/config.json` (elsewhere). This is what the GUI
+   Settings tab reads and writes, and where `--save-config`/`--save-preset`
+   store values. Run `--show-config-path` to see the exact location, or set the
+   `MC_REGION_SCANNER_CONFIG` environment variable to use a custom path.
+3. **Explicit `--config FILE`** — see [`example-config.json`](example-config.json).
+4. **Individual CLI flags.**
+
+Recognised keys: `region_dir`, `items`, `workers`, `loose`,
+`exclude_containers`, `exclude_items`, `output`, `output_file`, `progress`,
+`tp_selector`, `presets`, plus the GUI's remembered `window` size and
+`last_folder`.
 
 ### Matching modes
 
@@ -126,16 +179,30 @@ python -m region_scanner "C:/backups/world/region" -i trial_key ^
 python -m region_scanner --gui
 ```
 
-Then:
+The window has two tabs: **Scan** and **Settings**. It uses clean ttk styling
+and remembers its size and the last-used folder between runs.
+
+### Scan tab
 
 1. **Browse...** to the world's `region/` folder.
-2. Type target items (space/comma separated), or pick from the **preset**
-   dropdown to add common ones.
+2. Type target items (space/comma separated), use the **Quick add** buttons for
+   common items, or pick a saved **preset** from the dropdown.
 3. Choose a **worker** count and optionally tick **Loose match**.
 4. Click **Scan**. The progress bar fills as region files complete.
 5. Click a column header to **sort**. Select rows and **Copy /tp** (or
    double-click a row) to put the teleport commands on your clipboard.
 6. **Export CSV...** to save the full result set.
+
+### Settings tab
+
+Edit every persisted option — default region folder, workers, `/tp` selector,
+output format and file, excluded containers/items, loose matching and the
+progress toggle — then **Save settings** to write them to the same JSON config
+the CLI uses (**Reload** re-reads it from disk). The **Item presets** manager
+lets you save, delete and reuse named item lists: build one from the current
+scan items with **From scan items**, or push a saved preset back into the scan
+with **Use in scan**. Saved settings and presets are shared with the CLI
+(`--preset`, `--save-config`, etc.).
 
 ## How `.mca` region scanning works
 

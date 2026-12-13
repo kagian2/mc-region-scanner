@@ -22,6 +22,6 @@ from __future__ import annotations
 
 from region_scanner.models import Match
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = ["Match", "__version__"]
