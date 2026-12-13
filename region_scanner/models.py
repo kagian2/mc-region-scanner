@@ -39,8 +39,12 @@ class Match:
         """
         return f"/tp {selector} {self.x} {self.y} {self.z}"
 
-    def to_dict(self) -> dict[str, object]:
-        """Return a JSON/CSV-friendly dictionary representation."""
+    def to_dict(self, selector: str = "@s") -> dict[str, object]:
+        """Return a JSON/CSV-friendly dictionary representation.
+
+        Args:
+            selector: The ``/tp`` target selector used for ``tp_command``.
+        """
         return {
             "x": self.x,
             "y": self.y,
@@ -48,5 +52,5 @@ class Match:
             "container_id": self.container_id,
             "items": list(self.items),
             "region_file": self.region_file,
-            "tp_command": self.tp_command(),
+            "tp_command": self.tp_command(selector),
         }

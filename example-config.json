@@ -8,8 +8,15 @@
         "netherite_ingot"
     ],
     "workers": 8,
+    "loose": false,
     "exclude_containers": ["vault"],
     "exclude_items": ["ominous_trial_key"],
-    "loose": false,
-    "output": "table"
+    "output": "table",
+    "output_file": null,
+    "progress": true,
+    "tp_selector": "@s",
+    "presets": {
+        "endgame": ["mace", "netherite_ingot", "elytra"],
+        "keys": ["trial_key", "ominous_trial_key"]
+    }
 }
