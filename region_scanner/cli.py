@@ -1,13 +1,27 @@
-"""Command line interface for mc-region-scanner."""
+"""Command line interface for mc-region-scanner.
+
+Settings are resolved in layers (later wins): built-in defaults, the persisted
+user config file, an explicit ``--config`` file, then individual flags. The
+resolved options can be written back to the persisted config with
+``--save-config``, and named item lists (presets) can be saved, listed and
+reused.
+"""
 
 from __future__ import annotations
 
 import argparse
 import sys
 from collections.abc import Sequence
+from typing import Any
 
 from region_scanner import __version__
-from region_scanner.config import load_config
+from region_scanner.config import (
+    ensure_user_config,
+    load_config,
+    load_settings,
+    save_settings,
+    user_config_path,
+)
 from region_scanner.models import Match
 from region_scanner.region import find_region_files
 from region_scanner.reporting import format_table, write_csv, write_json
@@ -47,6 +61,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Read target items from a file, one item per line.",
     )
     parser.add_argument(
+        "--preset",
+        metavar="NAME",
+        help="Use a saved item preset as the target list.",
+    )
+    parser.add_argument(
         "-w",
         "--workers",
         type=int,
@@ -57,7 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
         "-c",
         "--config",
         metavar="PATH",
-        help="JSON config file (CLI options override its values).",
+        help="Explicit JSON config file (overrides the persisted user config).",
     )
     parser.add_argument(
         "--exclude-container",
@@ -76,13 +95,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--loose",
         action="store_true",
+        default=None,
         help="Substring matching over raw NBT (more hits, more false positives).",
+    )
+    parser.add_argument(
+        "--tp-selector",
+        metavar="SEL",
+        help="Target selector for /tp commands (default: @s).",
     )
     parser.add_argument(
         "-o",
         "--output",
         choices=("table", "csv", "json"),
-        default="table",
+        default=None,
         help="Output format (default: table).",
     )
     parser.add_argument(
@@ -91,15 +116,45 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="PATH",
         help="Write output to this file instead of stdout.",
     )
-    parser.add_argument(
-        "--no-progress",
+    progress_group = parser.add_mutually_exclusive_group()
+    progress_group.add_argument(
+        "--progress",
+        dest="progress",
         action="store_true",
+        default=None,
+        help="Force the progress indicator on.",
+    )
+    progress_group.add_argument(
+        "--no-progress",
+        dest="progress",
+        action="store_false",
+        default=None,
         help="Disable the progress indicator.",
     )
     parser.add_argument(
         "--gui",
         action="store_true",
         help="Launch the graphical interface instead of scanning on the CLI.",
+    )
+    parser.add_argument(
+        "--save-preset",
+        metavar="NAME",
+        help="Save the resolved item list as a named preset, then continue.",
+    )
+    parser.add_argument(
+        "--list-presets",
+        action="store_true",
+        help="Print the saved preset names and exit.",
+    )
+    parser.add_argument(
+        "--save-config",
+        action="store_true",
+        help="Write the resolved options back to the persisted user config.",
+    )
+    parser.add_argument(
+        "--show-config-path",
+        action="store_true",
+        help="Print the persisted user config file path and exit.",
     )
     parser.add_argument(
         "--version",
@@ -119,39 +174,55 @@ def _read_items_file(path: str) -> list[str]:
         ]
 
 
-def _resolve_options(args: argparse.Namespace) -> dict:
-    """Merge config-file values with CLI arguments (CLI wins)."""
-    config: dict = {}
-    if args.config:
-        config = load_config(args.config)
+def _resolve_options(
+    args: argparse.Namespace, settings: dict[str, Any] | None = None
+) -> dict:
+    """Resolve effective options from defaults, config and CLI flags.
 
-    region_dir = args.region_dir or config.get("region_dir")
+    Args:
+        args: Parsed command-line arguments.
+        settings: Base settings (defaults merged with the persisted/explicit
+            config). When ``None`` they are loaded from disk.
+
+    Returns:
+        A dictionary of fully-resolved options plus the ``presets`` map.
+    """
+    if settings is None:
+        settings = load_settings()
+        if args.config:
+            settings.update(load_config(args.config))
+
+    presets: dict[str, list[str]] = dict(settings.get("presets", {}))
 
     items: list[str] = []
     if args.items:
         items = list(args.items)
     elif args.items_file:
         items = _read_items_file(args.items_file)
-    elif config.get("items"):
-        items = list(config["items"])
+    elif args.preset:
+        if args.preset not in presets:
+            raise KeyError(args.preset)
+        items = list(presets[args.preset])
+    elif settings.get("items"):
+        items = list(settings["items"])
 
-    workers = args.workers if args.workers is not None else config.get("workers")
-
-    exclude_containers = args.exclude_container or config.get("exclude_containers", [])
-    exclude_items = args.exclude_item or config.get("exclude_items", [])
-    loose = args.loose or bool(config.get("loose", False))
-    output = args.output if args.output != "table" else config.get("output", "table")
-    output_file = args.output_file or config.get("output_file")
+    def pick(flag: Any, key: str) -> Any:
+        return flag if flag is not None else settings.get(key)
 
     return {
-        "region_dir": region_dir,
+        "region_dir": args.region_dir or settings.get("region_dir"),
         "items": items,
-        "workers": workers,
-        "exclude_containers": list(exclude_containers),
-        "exclude_items": list(exclude_items),
-        "loose": loose,
-        "output": output,
-        "output_file": output_file,
+        "workers": pick(args.workers, "workers"),
+        "exclude_containers": list(
+            args.exclude_container or settings.get("exclude_containers", [])
+        ),
+        "exclude_items": list(args.exclude_item or settings.get("exclude_items", [])),
+        "loose": bool(pick(args.loose, "loose")),
+        "output": pick(args.output, "output") or "table",
+        "output_file": args.output_file or settings.get("output_file"),
+        "progress": bool(pick(args.progress, "progress")),
+        "tp_selector": pick(args.tp_selector, "tp_selector") or "@s",
+        "presets": presets,
     }
 
 
@@ -177,26 +248,49 @@ def _make_progress(total: int, enabled: bool):
     return (callback, close)
 
 
-def _emit(matches: Sequence[Match], output: str, output_file: str | None) -> None:
+def _emit(
+    matches: Sequence[Match], output: str, output_file: str | None, selector: str
+) -> None:
     """Write results in the requested format to a file or stdout."""
     if output_file:
         newline = "" if output == "csv" else None
         with open(output_file, "w", encoding="utf-8", newline=newline) as handle:
             if output == "csv":
-                write_csv(matches, handle)
+                write_csv(matches, handle, selector)
             elif output == "json":
-                write_json(matches, handle)
+                write_json(matches, handle, selector)
             else:
-                handle.write(format_table(matches) + "\n")
+                handle.write(format_table(matches, selector) + "\n")
         print(f"Wrote {len(matches)} result(s) to {output_file}", file=sys.stderr)
         return
 
     if output == "csv":
-        write_csv(matches, sys.stdout)
+        write_csv(matches, sys.stdout, selector)
     elif output == "json":
-        write_json(matches, sys.stdout)
+        write_json(matches, sys.stdout, selector)
     else:
-        print(format_table(matches))
+        print(format_table(matches, selector))
+
+
+def _persist(options: dict) -> None:
+    """Write the resolved options back to the persisted user config."""
+    settings = load_settings()
+    for key in (
+        "region_dir",
+        "items",
+        "workers",
+        "exclude_containers",
+        "exclude_items",
+        "loose",
+        "output",
+        "output_file",
+        "progress",
+        "tp_selector",
+        "presets",
+    ):
+        settings[key] = options[key]
+    path = save_settings(settings)
+    print(f"Saved configuration to {path}", file=sys.stderr)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -211,18 +305,54 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    # Make sure a persisted config exists so the file is discoverable/editable.
+    ensure_user_config()
+
+    if args.show_config_path:
+        print(user_config_path())
+        return 0
+
     if args.gui:
         from region_scanner.gui import launch
 
         launch()
         return 0
 
-    options = _resolve_options(args)
+    settings = load_settings()
+    if args.config:
+        settings.update(load_config(args.config))
+
+    try:
+        options = _resolve_options(args, settings)
+    except KeyError as exc:
+        parser.error(f"unknown preset: {exc.args[0]}")
+
+    if args.save_preset:
+        if not options["items"]:
+            parser.error("--save-preset needs an item list (--items/--items-file).")
+        options["presets"][args.save_preset] = list(options["items"])
+        settings["presets"] = options["presets"]
+        save_settings(settings)
+        print(
+            f"Saved preset '{args.save_preset}' with {len(options['items'])} item(s).",
+            file=sys.stderr,
+        )
+
+    if args.list_presets:
+        presets = options["presets"]
+        if not presets:
+            print("No saved presets.", file=sys.stderr)
+        for name, items in sorted(presets.items()):
+            print(f"{name}: {', '.join(items)}")
+        return 0
+
+    if args.save_config:
+        _persist(options)
 
     if not options["region_dir"]:
         parser.error("a region directory is required (positional arg or config).")
     if not options["items"]:
-        parser.error("at least one target item is required (--items/--items-file/config).")
+        parser.error("at least one target item is required (--items/--items-file/--preset/config).")
 
     try:
         region_files = find_region_files(options["region_dir"])
@@ -239,7 +369,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         file=sys.stderr,
     )
 
-    progress, close = _make_progress(len(region_files), not args.no_progress)
+    progress, close = _make_progress(len(region_files), options["progress"])
     try:
         matches = scan_regions(
             region_files,
@@ -254,7 +384,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         close()
 
     matches.sort(key=lambda m: (m.region_file, m.x, m.y, m.z))
-    _emit(matches, options["output"], options["output_file"])
+    _emit(matches, options["output"], options["output_file"], options["tp_selector"])
     print(f"\nFound {len(matches)} matching container(s).", file=sys.stderr)
     return 0
 
