@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mc-region-scanner"
-version = "1.1.0"
+version = "1.2.0"
 description = "Scan Minecraft Anvil region files for target items inside containers."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -19,7 +19,7 @@ classifiers = [
     "Operating System :: OS Independent",
     "Topic :: Games/Entertainment",
 ]
-dependencies = ["nbtlib>=2.0,<3"]
+dependencies = ["nbtlib>=2.0,<3", "lz4>=4.0"]
 
 [project.optional-dependencies]
 progress = ["tqdm>=4.0"]

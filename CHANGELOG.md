@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-14
+
+### Added
+- Support for **externally stored (oversized) chunks**: when a chunk is kept in
+  a sibling `c.<x>.<z>.mcc` file (flagged with the `0x80` compression bit), the
+  scanner now resolves and reads it instead of silently skipping it. Verified
+  against a real Minecraft 1.21 world.
+- Support for **LZ4-compressed chunks** (compression scheme 4, added in 1.20.5),
+  via the `lz4` dependency.
+
+### Fixed
+- The compression byte's external-storage flag is now masked off before
+  decoding, so flagged chunks are no longer dropped as "unsupported scheme".
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

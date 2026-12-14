@@ -20,13 +20,21 @@ be reused by the scanner without pulling in NBT or multiprocessing concerns.
 from __future__ import annotations
 
 import os
+import re
 import struct
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import BinaryIO
 
 #: Size of a single sector in a region file, in bytes.
 SECTOR_BYTES = 4096
+
+#: Bit set on the compression byte when a chunk is stored in an external
+#: ``c.<x>.<z>.mcc`` file (oversized chunks, Minecraft 1.15+/Anvil).
+EXTERNAL_FLAG = 0x80
+
+#: Region filename pattern ``r.<rx>.<rz>.mca``.
+_REGION_NAME_RE = re.compile(r"r\.(-?\d+)\.(-?\d+)\.mca$", re.IGNORECASE)
 
 #: Number of chunk slots described by a region file's location table.
 CHUNK_COUNT = 1024
@@ -41,13 +49,17 @@ class RawChunk:
 
     Attributes:
         index: The chunk slot (0..1023) in the region's location table.
-        compression: The compression scheme byte (1=gzip, 2=zlib, 3=none).
-        data: The raw, still-compressed NBT payload bytes.
+        compression: The compression scheme (1=gzip, 2=zlib, 3=none, 4=LZ4),
+            with the external-storage flag already masked off.
+        data: The raw, still-compressed NBT payload bytes. Empty when
+            ``external`` is set and the sibling ``.mcc`` could not be read.
+        external: ``True`` if the chunk is stored in a sibling ``.mcc`` file.
     """
 
     index: int
     compression: int
     data: bytes
+    external: bool = False
 
 
 def parse_location(entry: int) -> tuple[int, int]:
@@ -96,8 +108,16 @@ def iter_raw_chunks(fileobj: BinaryIO) -> Iterator[RawChunk]:
         if len(record_header) < 5:
             continue
         (length,) = struct.unpack_from(">I", record_header, 0)
-        compression = record_header[4]
-        if length <= 1:
+        raw_compression = record_header[4]
+        external = bool(raw_compression & EXTERNAL_FLAG)
+        compression = raw_compression & ~EXTERNAL_FLAG
+        if length <= 1 and not external:
+            continue
+
+        if external:
+            # The payload lives in a sibling c.<x>.<z>.mcc file; the caller
+            # (read_region_chunks) resolves and fills it in.
+            yield RawChunk(index=index, compression=compression, data=b"", external=True)
             continue
 
         payload = fileobj.read(length - 1)
@@ -107,8 +127,35 @@ def iter_raw_chunks(fileobj: BinaryIO) -> Iterator[RawChunk]:
         yield RawChunk(index=index, compression=compression, data=payload)
 
 
+def parse_region_coords(path: str | os.PathLike[str]) -> tuple[int, int] | None:
+    """Return the ``(region_x, region_z)`` from an ``r.<x>.<z>.mca`` filename."""
+    match = _REGION_NAME_RE.search(os.path.basename(os.fspath(path)))
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+def _external_chunk_path(
+    region_path: str | os.PathLike[str],
+    region_coords: tuple[int, int] | None,
+    index: int,
+) -> str | None:
+    """Return the sibling ``c.<x>.<z>.mcc`` path for an externally stored chunk."""
+    if region_coords is None:
+        return None
+    region_x, region_z = region_coords
+    local_x, local_z = index % 32, index // 32
+    chunk_x = region_x * 32 + local_x
+    chunk_z = region_z * 32 + local_z
+    directory = os.path.dirname(os.fspath(region_path))
+    return os.path.join(directory, f"c.{chunk_x}.{chunk_z}.mcc")
+
+
 def read_region_chunks(path: str | os.PathLike[str]) -> Iterator[RawChunk]:
     """Open ``path`` and yield its chunks.
+
+    Chunks stored externally (oversized, in a sibling ``c.<x>.<z>.mcc`` file)
+    are resolved transparently so they are scanned like any other chunk.
 
     Args:
         path: Filesystem path to a ``.mca`` region file.
@@ -116,8 +163,22 @@ def read_region_chunks(path: str | os.PathLike[str]) -> Iterator[RawChunk]:
     Yields:
         :class:`RawChunk` instances for each populated chunk slot.
     """
+    region_coords = parse_region_coords(path)
     with open(path, "rb") as fileobj:
-        yield from iter_raw_chunks(fileobj)
+        for chunk in iter_raw_chunks(fileobj):
+            if not chunk.external:
+                yield chunk
+                continue
+            mcc_path = _external_chunk_path(path, region_coords, chunk.index)
+            if not mcc_path or not os.path.isfile(mcc_path):
+                continue
+            try:
+                with open(mcc_path, "rb") as mcc:
+                    data = mcc.read()
+            except OSError:
+                continue
+            if data:
+                yield replace(chunk, data=data, external=False)
 
 
 def find_region_files(region_dir: str | os.PathLike[str]) -> list[str]:

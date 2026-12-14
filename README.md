@@ -19,8 +19,11 @@ quickly.
 ## Features
 
 - Point it at any world's `region/` folder and give it any list of items.
-- Modern (`block_entities`, 1.18+) **and** legacy (`TileEntities` / `Level`)
-  chunk formats.
+- Works with **current Minecraft (1.21+)** and older worlds alike: modern
+  (`block_entities`, 1.18+) and legacy (`TileEntities` / `Level`) chunks; every
+  Anvil compression scheme (gzip, zlib, uncompressed, and LZ4 from 1.20.5); and
+  oversized chunks stored externally as `c.<x>.<z>.mcc` files. Item matching
+  keys on the item `id`, which is stable across the 1.20.5 item-format change.
 - Multiprocessing across CPU cores for speed.
 - In-memory NBT parsing (no temp files).
 - Output as an aligned **table**, **CSV**, or **JSON**, to screen or file.

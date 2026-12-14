@@ -25,10 +25,16 @@ COMPRESSION_GZIP = 1
 COMPRESSION_ZLIB = 2
 #: Compression scheme: uncompressed NBT.
 COMPRESSION_NONE = 3
+#: Compression scheme: LZ4 frame format (Minecraft 1.20.5+ / 24w04a option).
+COMPRESSION_LZ4 = 4
 
 
 def decompress_chunk(compression: int, data: bytes) -> bytes:
     """Decompress a raw chunk payload.
+
+    Supports every scheme a modern Anvil world may use: gzip (1), zlib (2),
+    uncompressed (3) and LZ4 (4, added in 1.20.5). The region reader masks off
+    the external-storage flag before calling this.
 
     Args:
         compression: The compression scheme byte from the region file.
@@ -38,7 +44,8 @@ def decompress_chunk(compression: int, data: bytes) -> bytes:
         The decompressed NBT bytes.
 
     Raises:
-        ValueError: If the compression scheme is not recognised.
+        ValueError: If the compression scheme is not recognised, or LZ4 is used
+            but the optional ``lz4`` package is not installed.
     """
     if compression == COMPRESSION_ZLIB:
         return zlib.decompress(data)
@@ -46,6 +53,15 @@ def decompress_chunk(compression: int, data: bytes) -> bytes:
         return gzip.decompress(data)
     if compression == COMPRESSION_NONE:
         return data
+    if compression == COMPRESSION_LZ4:
+        try:
+            import lz4.frame
+        except ImportError as exc:  # pragma: no cover - optional dependency
+            raise ValueError(
+                "Chunk uses LZ4 compression; install the optional 'lz4' package "
+                "(pip install lz4) to scan this world."
+            ) from exc
+        return lz4.frame.decompress(data)
     raise ValueError(f"Unsupported chunk compression scheme: {compression}")
 
 

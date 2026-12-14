@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "C:\Users\kagian\Desktop\projects\mc-region-scanner\RegionScanner.pyw", line 12, in _main
+    from region_scanner.gui import launch
+  File "C:\Users\kagian\Desktop\projects\mc-region-scanner\region_scanner\gui.py", line 31, in <module>
+    from region_scanner.scanner import scan_regions
+  File "C:\Users\kagian\Desktop\projects\mc-region-scanner\region_scanner\scanner.py", line 18, in <module>
+    from region_scanner.chunk import (
+    ...<4 lines>...
+    )
+  File "C:\Users\kagian\Desktop\projects\mc-region-scanner\region_scanner\chunk.py", line 20, in <module>
+    import nbtlib
+ModuleNotFoundError: No module named 'nbtlib'

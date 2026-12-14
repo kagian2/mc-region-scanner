@@ -23,6 +23,13 @@ def test_decompress_zlib_gzip_and_none():
     assert decompress_chunk(3, payload) == payload
 
 
+def test_decompress_lz4():
+    """Scheme 4 (LZ4 frame, 1.20.5+) round-trips when the lz4 package is present."""
+    lz4_frame = pytest.importorskip("lz4.frame")
+    payload = b"hello nbt from a big chunk"
+    assert decompress_chunk(4, lz4_frame.compress(payload)) == payload
+
+
 def test_decompress_unknown_scheme_raises():
     with pytest.raises(ValueError):
         decompress_chunk(99, b"x")
