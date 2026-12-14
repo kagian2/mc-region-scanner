@@ -42,10 +42,11 @@ quickly.
 
 ### Windows: one double-click
 
-Double-click **`install.bat`** in the project root. It finds Python, creates a
-local `.venv` virtual environment, installs the scanner plus its dev tools, and
-prints the next steps (how to launch the GUI or scan from the command line). No
-terminal knowledge required.
+Double-click **`install.bat`** in the project root. It finds Python and installs
+the scanner directly into it (no virtual environment), then prints the next
+steps. To open the GUI, double-click **`RegionScanner.pyw`** — no console
+window; any startup error is shown in a dialog and saved to
+`RegionScanner_error.log`. No terminal knowledge required.
 
 ### Manual / other platforms
 
