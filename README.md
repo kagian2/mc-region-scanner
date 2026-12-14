@@ -27,8 +27,10 @@ quickly.
 - Fully configurable via a **persisted JSON config** (auto-created with
   defaults) plus CLI flags, with named item **presets** you can save and reuse.
 - Progress bar (`tqdm` if installed, otherwise a simple counter).
-- A **tkinter GUI** with a Scan tab (sortable results, copyable `/tp` commands,
-  CSV export) and a **Settings** tab that edits every option and manages presets.
+- A modern, **DPI-aware tkinter GUI** with a Scan tab (sortable results, copyable
+  `/tp` commands, CSV export) and a **Settings** tab that edits every option and
+  manages presets. Five switchable colour themes (Light, Dark, Nord, Solarized,
+  High Contrast) are available from the header and remembered between runs.
 
 ## Requirements
 

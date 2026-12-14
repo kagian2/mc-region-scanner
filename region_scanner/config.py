@@ -57,6 +57,7 @@ DEFAULTS: dict[str, Any] = {
     "presets": {},
     "window": {"width": 940, "height": 640},
     "last_folder": None,
+    "theme": "Light",
 }
 
 #: Recognised configuration keys.

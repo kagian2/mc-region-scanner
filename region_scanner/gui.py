@@ -29,6 +29,7 @@ from region_scanner import config
 from region_scanner.models import Match
 from region_scanner.region import find_region_files
 from region_scanner.scanner import scan_regions
+from region_scanner.theming import ThemeManager, enable_hidpi
 
 _SPLIT = re.compile(r"[\s,]+")
 
@@ -100,16 +101,30 @@ class ScannerGUI:
 
     # -- Styling ---------------------------------------------------------
     def _apply_theme(self) -> None:
-        style = ttk.Style(self.root)
-        if "clam" in style.theme_names():
-            style.theme_use("clam")
-        style.configure("Treeview", rowheight=24)
-        style.configure("Treeview.Heading", font=("Segoe UI", 9, "bold"))
-        style.configure("TButton", padding=4)
-        style.configure("Accent.TButton", font=("Segoe UI", 9, "bold"))
+        self.theme = ThemeManager(
+            self.root, initial=self.settings.get("theme", "Light")
+        )
+
+    def _on_theme_change(self, _event: object = None) -> None:
+        """Apply and persist the chosen colour theme."""
+        name = self.theme_var.get()
+        self.theme.apply(name)
+        self.settings["theme"] = name
+        config.save_settings(self.settings)
 
     # -- UI construction -------------------------------------------------
     def _build_widgets(self) -> None:
+        header = ttk.Frame(self.root, padding=(8, 8, 8, 0))
+        header.pack(fill="x")
+        ttk.Label(header, text="Minecraft Region Scanner",
+                  style="Heading.TLabel").pack(side="left")
+        ttk.Label(header, text="Theme:").pack(side="left", padx=(16, 4))
+        self.theme_var = tk.StringVar(value=self.theme.current)
+        theme_box = ttk.Combobox(header, textvariable=self.theme_var, state="readonly",
+                                 width=14, values=self.theme.names())
+        theme_box.pack(side="left")
+        theme_box.bind("<<ComboboxSelected>>", self._on_theme_change)
+
         notebook = ttk.Notebook(self.root)
         notebook.pack(fill="both", expand=True, padx=8, pady=8)
         self.scan_tab = ttk.Frame(notebook)
@@ -118,6 +133,8 @@ class ScannerGUI:
         notebook.add(self.settings_tab, text="  Settings  ")
         self._build_scan_tab(self.scan_tab)
         self._build_settings_tab(self.settings_tab)
+        # Re-apply so plain tk widgets (e.g. the preset Listbox) get themed.
+        self.theme.apply(self.theme.current)
 
     def _build_scan_tab(self, parent: ttk.Frame) -> None:
         pad = {"padx": 6, "pady": 4}
@@ -581,6 +598,7 @@ class ScannerGUI:
 
 def launch() -> None:
     """Create the Tk root and run the GUI event loop."""
+    enable_hidpi()
     root = tk.Tk()
     ScannerGUI(root)
     root.mainloop()

@@ -24,8 +24,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   preset manager, reading and writing the same config the CLI uses. The window
   now remembers its size and the last-used folder, with cleaner ttk styling and
   one-click "Quick add" item buttons.
-- `install.bat` one-click Windows installer: creates a `.venv`, installs the
-  project with its dev dependencies, and prints next steps.
+- A modern, **DPI-aware GUI** with five switchable colour themes (Light, Dark,
+  Nord, Solarized, High Contrast); the picker is in the window header and the
+  choice is remembered between runs, with fonts and table rows scaled to the
+  monitor.
+- `install.bat` one-click Windows installer (installs directly into your Python,
+  no virtual environment) and a `RegionScanner.pyw` double-click launcher.
 - `tests/test_config.py` covering config defaults, persistence, loading and
   presets; expanded CLI tests for presets, `--save-config` and `--tp-selector`.
 
